@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cyber Guard Login</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{margin:0;font-family:Arial;background:#0f172a;color:white;}
+
+/* Login Page */
+.login-container{
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+.login-box{
+    background:#1f2937;
+    padding:40px;
+    border-radius:10px;
+    width:300px;
+    text-align:center;
+}
+.login-box input{
+    width:100%;
+    padding:10px;
+    margin:10px 0;
+    border:none;
+    border-radius:5px;
+}
+.login-box button{
+    width:100%;
+    padding:10px;
+    background:#00ff88;
+    border:none;
+    border-radius:5px;
+    font-weight:bold;
+    cursor:pointer;
+}
+.error{color:red;font-size:14px;}
+
+/* Dashboard */
+.sidebar{width:220px;height:100vh;position:fixed;background:#111827;padding:20px;}
+.sidebar h2{color:#00ff88;}
+.sidebar a{display:block;color:#9ca3af;margin:10px 0;text-decoration:none;}
+.main{margin-left:240px;padding:20px;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;}
+.card{background:#1f2937;padding:20px;border-radius:10px;text-align:center;}
+.chart-container{width:350px;height:350px;margin:40px auto;}
+
+#dashboard{display:none;}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage" class="login-container">
+    <div class="login-box">
+        <h2>CYBER GUARD LOGIN</h2>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <div id="errorMsg" class="error"></div>
+    </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+
+<div class="sidebar">
+<h2>CYBER GUARD</h2>
+<a>Dashboard</a>
+<a>Threats</a>
+<a>Analytics</a>
+<a>Alerts</a>
+<a>Settings</a>
+<button onclick="logout()" style="margin-top:20px;background:red;color:white;border:none;padding:8px;border-radius:5px;cursor:pointer;">Logout</button>
+</div>
+
+<div class="main">
+<h1>Cyber Threat Intelligence</h1>
+<div>Last Update: <span id="time">--</span></div>
+
+<div class="stats">
+<div class="card"><h3>Total Blocked</h3><h2 id="blocked">--</h2></div>
+<div class="card"><h3>Active Attacks</h3><h2 id="active">--</h2></div>
+<div class="card"><h3>Critical Alerts</h3><h2 id="critical">--</h2></div>
+<div class="card"><h3>Protected Systems</h3><h2 id="systems">--</h2></div>
+</div>
+
+<div class="chart-container">
+    <canvas id="threatChart"></canvas>
+</div>
+</div>
+
+</div>
+
+<!-- Login Script -->
+<script>
+function login(){
+    const user = document.getElementById("username").value;
+    const pass = document.getElementById("password").value;
+
+    // Change these credentials
+    if(user === "Sujal" && pass === "2006"){
+        document.getElementById("loginPage").style.display="none";
+        document.getElementById("dashboard").style.display="block";
+        startWebSocket();
+    } else {
+        document.getElementById("errorMsg").innerText="Invalid Username or Password";
+    }
+}
+
+function logout(){
+    document.getElementById("dashboard").style.display="none";
+    document.getElementById("loginPage").style.display="flex";
+}
+</script>
+
+<!-- Dashboard Script -->
+<script>
+let socket;
+let chart;
+
+function startWebSocket(){
+    socket = new WebSocket("ws://localhost:5000");
+
+    socket.onmessage = function(event){
+        const data = JSON.parse(event.data);
+        const stats = data.stats;
+
+        document.getElementById("time").innerText = data.timestamp;
+        document.getElementById("blocked").innerText = stats.totalBlocked;
+        document.getElementById("active").innerText = stats.activeAttacks;
+        document.getElementById("critical").innerText = stats.criticalAlerts;
+        document.getElementById("systems").innerText = stats.protectedSystems;
+
+        const labels = Object.keys(stats.threatCounts);
+        const values = Object.values(stats.threatCounts);
+
+        if(!chart){
+            chart = new Chart(document.getElementById("threatChart"),{
+                type:"doughnut",
+                data:{
+                    labels: labels,
+                    datasets:[{
+                        data: values,
+                        backgroundColor:["#ff4757","#ffc107","#00d9ff","#00ff88"]
+                    }]
+                },
+                options:{
+                    responsive:true,
+                    maintainAspectRatio:false,
+                    cutout:"60%",
+                    plugins:{
+                        legend:{labels:{color:"white"}}
+                    }
+                }
+            });
+        } else {
+            chart.data.datasets[0].data = values;
+            chart.update();
+        }
+    };
+}
+</script>
+
+<!-- Cyber Alert Popup -->
+<div id="cyberAlert" style="
+display:none;
+position:fixed;
+top:20px;
+right:20px;
+background-color:red;
+color:white;
+padding:15px;
+border-radius:8px;
+box-shadow:0 0 10px black;
+z-index:1000;
+font-weight:bold;">
+⚠ Cyber Attack Alert Detected!
+</div>
+
+<script>
+function showCyberAlert(message) {
+    const alertBox = document.getElementById("cyberAlert");
+    alertBox.innerHTML = "⚠ " + message;
+    alertBox.style.display = "block";
+    setTimeout(() => {
+        alertBox.style.display = "none";
+    }, 10000);
+}
+
+setInterval(() => {
+    fetch("/cyber-alert")
+        .then(res => res.json())
+        .then(data => {
+            if (data.alert) {
+                showCyberAlert(data.message);
+            }
+        });
+}, 10000);
+</script>
+
+
+<style>
+body { transition: 0.3s; }
+.dark-mode { background-color:#121212 !important; color:white !important; }
+.light-mode { background-color:white !important; color:black !important; }
+.theme-btn {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 8px 15px;
+    cursor: pointer;
+}
+</style>
+
+<button class="theme-btn" onclick="toggleTheme()">Toggle Theme</button>
+
+<script>
+function toggleTheme() {
+    if(document.body.classList.contains("dark-mode")){
+        document.body.classList.remove("dark-mode");
+        document.body.classList.add("light-mode");
+    } else {
+        document.body.classList.remove("light-mode");
+        document.body.classList.add("dark-mode");
+    }
+}
+</script>
+
+</body>
+</html>
